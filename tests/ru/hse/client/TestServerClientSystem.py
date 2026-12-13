@@ -4,7 +4,7 @@ import time
 from pathlib import Path
 from secrets import token_hex
 from shutil import which
-from subprocess import PIPE, Popen, TimeoutExpired
+from subprocess import PIPE, Popen, TimeoutExpired  # nosec B404
 
 import pytest
 import requests
@@ -42,7 +42,7 @@ def server_for_tests(tmp_path_factory):
     url = f"http://127.0.0.1:{port}"
 
     # Путь к JAR задан в проекте, порт выдан ОС. Shell не используется.
-    with Popen(
+    with Popen(  # nosec B603
         [java, "-jar", str(jar), str(port)],
         cwd=tmp_path_factory.mktemp("accounts"),
         stdin=PIPE,

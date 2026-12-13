@@ -1,10 +1,11 @@
-import pytest
+from secrets import token_hex
 from unittest import mock
+
+import pytest
 
 from ru.hse.OperationException import OperationException
 from ru.hse.Account import Account
 from ru.hse.OperationResponse import OperationResponse
-from ru.hse.client.AccountManager import AccountManager
 from ru.hse.client.Client import Client
 from ru.hse.IAuthorizationSource import IAuthorizationSource
 from ru.hse.IAccountDataSource import IAccountDataSource
@@ -12,14 +13,13 @@ from ru.hse.IAccountDataSource import IAccountDataSource
 
 class TestServerlessClientIntegrationAuth:
     def setup_method(self):
+        self.password = token_hex(12)
         self.data_source = mock.create_autospec(IAccountDataSource)
         self.auth_source = mock.create_autospec(IAuthorizationSource)
 
     def test_client_login_correct_success(self):
         # arrange
         correct_login = "someLogin"
-        correct_password = "somePassword"
-        encoded_password = AccountManager.get_encoded_password(correct_password)
         session_id = 1
 
         # record
@@ -31,7 +31,7 @@ class TestServerlessClientIntegrationAuth:
         client = Client(self.auth_source, self.data_source)
 
         # act
-        account = client.login(correct_login, correct_password)
+        account = client.login(correct_login, self.password)
 
         # assert
         assert account is not None, "Account is null after succeed login"
@@ -50,8 +50,6 @@ class TestServerlessClientIntegrationAuth:
     def test_client_login_exceptions(self, exception_code):
         # arrange
         correct_login = "someLogin"
-        correct_password = "somePassword"
-        encoded_password = AccountManager.get_encoded_password(correct_password)
         session_id = 1
 
         # record
@@ -64,9 +62,7 @@ class TestServerlessClientIntegrationAuth:
 
         # act
         with pytest.raises(OperationException) as excinfo:
-            client.login(
-                correct_login, correct_password
-            )  # , f"Exception not thrown after some server code({OperationResponse.code_to_error_message(exception_code)})"
+            client.login(correct_login, self.password)
 
         # assert
         assert (
@@ -76,8 +72,6 @@ class TestServerlessClientIntegrationAuth:
     def test_client_logout_login_correct_success(self):
         # arrange
         correct_login = "someLogin"
-        correct_password = "somePassword"
-        encoded_password = AccountManager.get_encoded_password(correct_password)
         session_id = 1
 
         # record
@@ -87,17 +81,14 @@ class TestServerlessClientIntegrationAuth:
         self.auth_source.logout.return_value = OperationResponse(
             OperationResponse.SUCCEED, None
         )
-        self.auth_source.login.return_value = OperationResponse(
-            OperationResponse.SUCCEED, session_id
-        )
 
         # arrange_2
         client = Client(self.auth_source, self.data_source)
-        a = client.login(correct_login, correct_password)
+        a = client.login(correct_login, self.password)
         client.logout(a)
 
         # act
-        a = client.login(correct_login, correct_password)
+        a = client.login(correct_login, self.password)
 
         # assert
         assert (
@@ -107,28 +98,22 @@ class TestServerlessClientIntegrationAuth:
     def test_client_login_login_already_logged(self):
         # arrange
         correct_login = "someLogin"
-        correct_password = "somePassword"
-        encoded_password = AccountManager.get_encoded_password(correct_password)
         session_id = 1
 
         # record
-        self.auth_source.login.side_effect = [
-            OperationResponse(OperationResponse.SUCCEED, session_id),
-            OperationResponse(OperationResponse.ALREADY_LOGGED, None),
-        ]
+        self.auth_source.login.return_value = OperationResponse(
+            OperationResponse.SUCCEED, session_id
+        )
 
         # arrange_2
         client = Client(self.auth_source, self.data_source)
-        client.login(correct_login, correct_password)
+        client.login(correct_login, self.password)
 
         # act
         with pytest.raises(OperationException) as excinfo:
-            client.login(
-                correct_login, correct_password
-            ), "Exception not thrown for login after some server code(" + OperationResponse.code_to_error_message(
-                OperationResponse.ALREADY_LOGGED
-            ) + ")"
+            client.login(correct_login, self.password)
 
+        self.auth_source.login.assert_called_once()
         # assert
         exc = excinfo.value
         assert (
@@ -139,8 +124,6 @@ class TestServerlessClientIntegrationAuth:
     def test_client_logout_not_logged_remote(self):
         # arrange
         correct_login = "someLogin"
-        correct_password = "somePassword"
-        encoded_password = AccountManager.get_encoded_password(correct_password)
         session_id = 1
 
         # record
@@ -153,7 +136,7 @@ class TestServerlessClientIntegrationAuth:
 
         # arrange_2
         client = Client(self.auth_source, self.data_source)
-        a = client.login(correct_login, correct_password)
+        a = client.login(correct_login, self.password)
 
         # act
         with pytest.raises(OperationException) as excinfo:
@@ -175,12 +158,10 @@ class TestServerlessClientIntegrationAuth:
     def test_client_logout_not_logged_local(self):
         # arrange
         correct_login = "someLogin"
-        correct_password = "somePassword"
-        encoded_password = AccountManager.get_encoded_password(correct_password)
         session_id = 1
         client = Client(self.auth_source, self.data_source)
-        a = Account(correct_login)  # white box :(
-        a.activeSession = session_id
+        a = Account(correct_login)
+        a.active_session = session_id
         a.init_data_storage(self.data_source)
 
         # act
@@ -200,8 +181,6 @@ class TestServerlessClientIntegrationAuth:
     def test_client_logout_logged_success(self):
         # arrange
         correct_login = "someLogin"
-        correct_password = "somePassword"
-        encoded_password = AccountManager.get_encoded_password(correct_password)
         session_id = 1
 
         # record
@@ -214,7 +193,7 @@ class TestServerlessClientIntegrationAuth:
 
         # arrange_2
         client = Client(self.auth_source, self.data_source)
-        a = client.login(correct_login, correct_password)
+        a = client.login(correct_login, self.password)
 
         # act
         result = client.logout(a)
@@ -232,8 +211,6 @@ class TestServerlessClientIntegrationAuth:
     def test_client_logout_exceptions(self, exception_code):
         # arrange
         correct_login = "someLogin"
-        correct_password = "somePassword"
-        encoded_password = AccountManager.get_encoded_password(correct_password)
         session_id = 1
 
         # record
@@ -244,13 +221,11 @@ class TestServerlessClientIntegrationAuth:
 
         # arrange_2
         client = Client(self.auth_source, self.data_source)
-        a = client.login(correct_login, correct_password)
+        a = client.login(correct_login, self.password)
 
         # act
         with pytest.raises(OperationException) as exc_info:
-            client.logout(
-                a
-            ), f"Exception not thrown for logout after some server code({OperationResponse.code_to_error_message(exception_code)})"
+            client.logout(a)
 
         # assert
         exc = exc_info.value
@@ -264,24 +239,19 @@ class TestServerlessClientIntegrationAuth:
     def test_client_double_logout_logged_success(self):
         # arrange
         correct_login = "someLogin"
-        correct_password = "somePassword"
-        encoded_password = AccountManager.get_encoded_password(
-            correct_password
-        )  # Предположим, что метод get_encoded_password имитирован или существует в классе (используется как есть)
         session_id = 1
 
         # record
         self.auth_source.login.return_value = OperationResponse(
             OperationResponse.SUCCEED, session_id
         )
-        self.auth_source.logout.side_effect = [
-            OperationResponse(OperationResponse.SUCCEED, None),
-            OperationResponse(OperationResponse.NOT_LOGGED, None),
-        ]
+        self.auth_source.logout.return_value = OperationResponse(
+            OperationResponse.SUCCEED, None
+        )
 
         # arrange_2
         client = Client(self.auth_source, self.data_source)
-        account = client.login(correct_login, correct_password)
+        account = client.login(correct_login, self.password)
         client.logout(account)
 
         # act
@@ -290,6 +260,7 @@ class TestServerlessClientIntegrationAuth:
 
         exc = exc_info.value
 
+        self.auth_source.logout.assert_called_once()
         # assert
         assert (
             exc is not None

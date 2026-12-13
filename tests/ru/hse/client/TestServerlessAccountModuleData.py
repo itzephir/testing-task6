@@ -1,7 +1,7 @@
 import math
+from unittest import mock
 
 import pytest
-from unittest import mock
 
 from ru.hse.Account import Account
 from ru.hse.IAccountDataSource import IAccountDataSource
@@ -45,9 +45,7 @@ class TestServerlessAccountModuleData:
 
         # arrange_2
         account = Account(correct_login)
-        account.init_data_storage(
-            self.data_source
-        )  # Метод инициализации dataSource, возможно другой название
+        account.init_data_storage(self.data_source)
         account.active_session = correct_session
 
         # act
@@ -112,7 +110,7 @@ class TestServerlessAccountModuleData:
         correct_session = 1
         delta_withdraw = 100.0
         account = Account(correct_login)
-        account.active_session = correct_session  # Здесь может быть ошибка, если session не инициализирована корректно
+        account.active_session = correct_session
 
         # act
         response = account.withdraw(delta_withdraw)
@@ -161,7 +159,6 @@ class TestServerlessAccountModuleData:
         # arrange
         correct_login = "user"
         correct_session = 1
-        init_balance = 100.0
         delta_correct_deposit = 100.0
         delta_correct_withdraw = 100.0
 
@@ -211,7 +208,6 @@ class TestServerlessAccountModuleData:
         # arrange
         correct_login = "user"
         correct_session = 1
-        init_balance = 50.0
         delta_correct_withdraw = 100.0
 
         # record
@@ -252,7 +248,7 @@ class TestServerlessAccountModuleData:
         ), "Response is null for getBalance on not connected account"
         assert (
             response.code == OperationResponse.CONNECTION_ERROR
-        ), f"Expected CONNECTION_ERROR but got Connection error in getBalance test"
+        ), "Expected CONNECTION_ERROR but got Connection error in getBalance test"
         assert (
             response.body is None
         ), "Response data body should be None when no dataSource initialized"
@@ -303,7 +299,6 @@ class TestServerlessAccountModuleData:
         # arrange
         correct_login = "user"
         correct_session = 1
-        init_balance = 50.0
 
         # record
         error_response = OperationResponse(exception_code, None)
