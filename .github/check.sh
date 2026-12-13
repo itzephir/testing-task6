@@ -1,14 +1,20 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-report=static-analysis.md
-printf '## `%s`\n\n````text\n' "$*" >> "$report"
+tool=$1
+shift
+version=$(python -c 'from importlib.metadata import version; import sys; print(version(sys.argv[1]))' "$tool")
+log="$RUNNER_TEMP/checks.md"
 
-if "$@" 2>&1 | tee -a "$report"; then
+printf '\n### %s\n\n````text\n$ %s\n' "$tool" "$*" >> "$log"
+if "$@" 2>&1 | tee -a "$log"; then
     status=0
+    result="Успешно"
 else
     status=$?
+    result="Ошибка"
 fi
 
-printf '\n````\n\nКод возврата — **%s**\n\n' "$status" >> "$report"
+printf '\n````\n' >> "$log"
+printf '| %s | %s | %s | %d |\n' "$tool" "$version" "$result" "$status" >> static-analysis.md
 exit "$status"

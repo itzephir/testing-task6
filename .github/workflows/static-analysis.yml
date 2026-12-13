@@ -29,39 +29,50 @@ jobs:
         id: install
         run: |
           python -m pip install -r requirements-dev.txt
-          printf '# Статический анализ и тесты\n\nКоммит `%s`\n\n' "$GITHUB_SHA" > static-analysis.md
+          repo="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          {
+            printf '# Статический анализ и тесты\n\n'
+            printf '[Запуск №%s](%s/actions/runs/%s) · `%s` · ' "$GITHUB_RUN_NUMBER" "$repo" "$GITHUB_RUN_ID" "$GITHUB_EVENT_NAME"
+            printf '[`%s`](%s/commit/%s)\n\n' "$GITHUB_SHA" "$repo" "$GITHUB_SHA"
+            printf '%s · %s · %s\n\n' "$RUNNER_OS" "$(python --version)" "$(java --version | sed -n '1p')"
+            printf '| Проверка | Версия | Результат | Код возврата |\n'
+            printf '| --- | --- | --- | ---: |\n'
+          } > static-analysis.md
+          printf '\n## Команды и вывод\n' > "$RUNNER_TEMP/checks.md"
 
       - name: Black
-        run: bash .github/check.sh black --check --diff src tests
+        run: bash .github/check.sh Black black --check --diff src tests
 
       # Собираем все результаты по порядку, сохраняя ошибку каждого шага.
       - name: Flake8
         if: "!cancelled() && steps.install.outcome == 'success'"
-        run: bash .github/check.sh flake8 src --extend-ignore=CCR001
+        run: bash .github/check.sh Flake8 flake8 src --extend-ignore=CCR001
 
       - name: Cognitive complexity
         if: "!cancelled() && steps.install.outcome == 'success'"
-        run: bash .github/check.sh flake8 src --max-cognitive-complexity=7 --select=CCR001
+        run: bash .github/check.sh flake8-cognitive-complexity flake8 src --max-cognitive-complexity=7 --select=CCR001
 
       - name: Pyrefly
         if: "!cancelled() && steps.install.outcome == 'success'"
-        run: bash .github/check.sh pyrefly check --config pyrefly.toml
+        run: bash .github/check.sh Pyrefly pyrefly check --config pyrefly.toml
 
       - name: Vulture
         if: "!cancelled() && steps.install.outcome == 'success'"
-        run: bash .github/check.sh vulture src
+        run: bash .github/check.sh Vulture vulture src
 
       - name: Bandit
         if: "!cancelled() && steps.install.outcome == 'success'"
-        run: bash .github/check.sh bandit -r src
+        run: bash .github/check.sh Bandit bandit -r src
 
       - name: Pytest
         if: "!cancelled() && steps.install.outcome == 'success'"
-        run: bash .github/check.sh python -m pytest -q --tb=short
+        run: bash .github/check.sh pytest python -m pytest -q --tb=short
 
       - name: Publish report
         if: "!cancelled() && steps.install.outcome == 'success'"
-        run: cat static-analysis.md >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          cat "$RUNNER_TEMP/checks.md" >> static-analysis.md
+          cat static-analysis.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload report
         if: "!cancelled() && steps.install.outcome == 'success'"
