@@ -56,13 +56,21 @@ jobs:
         if: "!cancelled() && steps.install.outcome == 'success'"
         run: bash .github/check.sh Pyrefly pyrefly check --config pyrefly.toml
 
-      - name: Vulture
+      - name: Vulture (src)
         if: "!cancelled() && steps.install.outcome == 'success'"
-        run: bash .github/check.sh Vulture vulture src
+        run: bash .github/check.sh "Vulture (src)" vulture src
 
-      - name: Bandit
+      - name: Vulture (tests)
         if: "!cancelled() && steps.install.outcome == 'success'"
-        run: bash .github/check.sh Bandit bandit -r src
+        run: bash .github/check.sh "Vulture (tests)" vulture tests
+
+      - name: Bandit (src)
+        if: "!cancelled() && steps.install.outcome == 'success'"
+        run: bash .github/check.sh "Bandit (src)" bandit -r src
+
+      - name: Bandit (tests)
+        if: "!cancelled() && steps.install.outcome == 'success'"
+        run: bash .github/check.sh "Bandit (tests)" bandit -r tests -c bandit-tests.yml
 
       - name: Pytest
         if: "!cancelled() && steps.install.outcome == 'success'"

@@ -2,8 +2,9 @@
 set -euo pipefail
 
 tool=$1
+package=${tool%% *}
 shift
-version=$(python -c 'from importlib.metadata import version; import sys; print(version(sys.argv[1]))' "$tool")
+version=$(python -c 'from importlib.metadata import version; import sys; print(version(sys.argv[1]))' "$package")
 log="$RUNNER_TEMP/checks.md"
 
 printf '\n### %s\n\n````text\n$ %s\n' "$tool" "$*" >> "$log"
