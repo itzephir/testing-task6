@@ -1,0 +1,72 @@
+name: Static analysis
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install dependencies
+        id: install
+        run: |
+          python -m pip install -r requirements-dev.txt
+          printf '# Статический анализ и тесты\n\nКоммит `%s`\n\n' "$GITHUB_SHA" > static-analysis.md
+
+      - name: Black
+        run: bash .github/check.sh black --check --diff src tests
+
+      # Собираем все результаты по порядку, сохраняя ошибку каждого шага.
+      - name: Flake8
+        if: "!cancelled() && steps.install.outcome == 'success'"
+        run: bash .github/check.sh flake8 src --extend-ignore=CCR001
+
+      - name: Cognitive complexity
+        if: "!cancelled() && steps.install.outcome == 'success'"
+        run: bash .github/check.sh flake8 src --max-cognitive-complexity=7 --select=CCR001
+
+      - name: Pyrefly
+        if: "!cancelled() && steps.install.outcome == 'success'"
+        run: bash .github/check.sh pyrefly check --config pyrefly.toml
+
+      - name: Vulture
+        if: "!cancelled() && steps.install.outcome == 'success'"
+        run: bash .github/check.sh vulture src
+
+      - name: Bandit
+        if: "!cancelled() && steps.install.outcome == 'success'"
+        run: bash .github/check.sh bandit -r src
+
+      - name: Pytest
+        if: "!cancelled() && steps.install.outcome == 'success'"
+        run: bash .github/check.sh python -m pytest -q --tb=short
+
+      - name: Publish report
+        if: "!cancelled() && steps.install.outcome == 'success'"
+        run: cat static-analysis.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload report
+        if: "!cancelled() && steps.install.outcome == 'success'"
+        uses: actions/upload-artifact@v6
+        with:
+          name: static-analysis
+          path: static-analysis.md
+          if-no-files-found: error
